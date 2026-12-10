@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consultorio | Gestión de Pacientes y Honorarios</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              900: '#134e4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Estilos de impresión limpios para exportar/imprimir el balance de un paciente */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-patient-area, #printable-patient-area * {
+        visibility: visible;
+      }
+      #printable-patient-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        box-shadow: none !important;
+        border: none !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    /* Scrollbar sutil */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Barra de Navegación Superior -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-3 gap-3">
+        <!-- Logo y Título -->
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
+              <i class="fa-solid fa-notes-medical text-lg"></i>
+            </div>
+            <div>
+              <h1 class="text-lg font-bold text-slate-900 leading-tight">Gestión de Consultorio</h1>
+              <p class="text-xs text-slate-500">Pacientes, Asistencias y Honorarios</p>
+            </div>
+          </div>
+
+          <!-- Botón Acción Rápida Móvil -->
+          <button onclick="openSessionModal()" class="sm:hidden bg-brand-600 hover:bg-brand-700 text-white text-xs font-medium px-3 py-2 rounded-lg shadow-sm flex items-center gap-1.5 transition">
+            <i class="fa-solid fa-plus"></i> Sesión
+          </button>
+        </div>
+
+        <!-- Pestañas de Navegación Principal -->
+        <nav class="flex items-center bg-slate-100 p-1 rounded-xl self-start sm:self-auto w-full sm:w-auto overflow-x-auto">
+          <button id="tab-patient" onclick="switchTab('patient')" class="tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 bg-white text-brand-700 shadow-sm">
+            <i class="fa-solid fa-user-check"></i>
+            <span>Balance por Paciente</span>
+          </button>
+          <button id="tab-global" onclick="switchTab('global')" class="tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Balance Global</span>
+          </button>
+          <button id="tab-patients-list" onclick="switchTab('patients-list')" class="tab-btn flex-1 sm:flex-none px-4 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-2 text-slate-600 hover:text-slate-900">
+            <i class="fa-solid fa-users"></i>
+            <span>Pacientes</span>
+          </button>
+        </nav>
+
+        <!-- Botones de Acción Principales (Escritorio) -->
+        <div class="hidden sm:flex items-center gap-2">
+          <button onclick="openPatientModal()" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-sm font-medium px-3.5 py-2 rounded-xl transition flex items-center gap-2">
+            <i class="fa-solid fa-user-plus text-brand-600"></i>
+            <span>Nuevo Paciente</span>
+          </button>
+          <button onclick="openSessionModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-calendar-plus"></i>
+            <span>Registrar Sesión</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenedor Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- VISTA 1: BALANCE POR PACIENTE (DETALLE)                             -->
+    <!-- =================================================================== -->
+    <section id="view-patient" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Columna Izquierda: Directorio Alfabético de Pacientes -->
+        <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col overflow-hidden h-fit lg:max-h-[calc(100vh-140px)]">
+          <div class="p-4 border-b border-slate-100 bg-slate-50/60">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-sm font-semibold text-slate-700 uppercase tracking-wider">Pacientes (A-Z)</h2>
+              <button onclick="openPatientModal()" class="text-xs font-medium text-brand-600 hover:text-brand-700 flex items-center gap-1">
+                <i class="fa-solid fa-plus"></i> Agregar
+              </button>
+            </div>
+            <!-- Buscador rápido -->
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input type="text" id="sidebar-search" oninput="renderSidebarPatients()" placeholder="Buscar apellido o nombre..." class="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500 transition" />
+            </div>
+          </div>
+
+          <!-- Lista ordenable alfabéticamente -->
+          <div id="sidebar-patient-list" class="divide-y divide-slate-100 overflow-y-auto flex-1">
+            <!-- Renderizado dinámico JS -->
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Detalle del Balance del Paciente Seleccionado -->
+        <div class="lg:col-span-8">
+          <div id="printable-patient-area" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Contenido dinámico del paciente seleccionado -->
+            <div id="patient-detail-container"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 2: BALANCE GLOBAL DE INGRESOS                                 -->
+    <!-- =================================================================== -->
+    <section id="view-global" class="hidden space-y-6">
+      
+      <!-- Barra de Filtros Globales -->
+      <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Balance Global de Ingresos</h2>
+          <p class="text-xs text-slate-500">Resumen consolidado de honorarios cobrados y saldos pendientes</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <!-- Filtro Mes/Año -->
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Período</label>
+            <select id="global-month-filter" onchange="renderGlobalBalance()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="ALL">Todos los períodos</option>
+              <!-- Opciones dinámicas de meses -->
+            </select>
+          </div>
+
+          <!-- Filtro Estado de Pago -->
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Estado</label>
+            <select id="global-status-filter" onchange="renderGlobalBalance()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="ALL">Todos (Pagos y Deudas)</option>
+              <option value="DEBE">Solo Deudores (DEBE)</option>
+              <option value="PAGO">Solo Cobrados (PAGÓ)</option>
+            </select>
+          </div>
+
+          <!-- Filtro Moneda -->
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Moneda</label>
+            <select id="global-currency-filter" onchange="renderGlobalBalance()" class="bg-slate-50 border border-slate-200 text-slate-700 text-sm rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="ALL">Todas las monedas</option>
+              <option value="ARS">ARS ($)</option>
+              <option value="USD">USD (US$)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjetas KPI Agrupadas por Moneda -->
+      <div id="global-kpi-container" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Renderizado dinámico JS -->
+      </div>
+
+      <!-- Resumen de Deuda por Paciente (Quiénes deben) -->
+      <div id="debtors-summary-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-amber-50/40">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+              <i class="fa-solid fa-clock-rotate-left"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Pacientes con Saldo Pendiente (Deudores)</h3>
+              <p class="text-xs text-slate-500">Haz clic en un paciente para ver su detalle y saldar sesiones</p>
+            </div>
+          </div>
+        </div>
+        <div id="debtors-list-container" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Renderizado dinámico JS -->
+        </div>
+      </div>
+
+      <!-- Tabla General de Movimientos -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-slate-900">Historial General de Sesiones</h3>
+          <span id="global-records-count" class="text-xs font-medium text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">0 registros</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-3.5 px-6">Paciente</th>
+                <th class="py-3.5 px-4">Fecha</th>
+                <th class="py-3.5 px-4">Asistencia</th>
+                <th class="py-3.5 px-4">Estado / Monto</th>
+                <th class="py-3.5 px-6 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="global-sessions-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Renderizado dinámico JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 3: DIRECTORIO Y GESTIÓN DE PACIENTES                          -->
+    <!-- =================================================================== -->
+    <section id="view-patients-list" class="hidden space-y-6">
+      <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Padrón de Pacientes</h2>
+          <p class="text-xs text-slate-500">Ordenados alfabéticamente por APELLIDO, NOMBRE con su tarifa vigente</p>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="openPatientModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition flex items-center gap-2">
+            <i class="fa-solid fa-user-plus"></i>
+            <span>Agregar Paciente</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                <th class="py-3.5 px-6">Apellido y Nombre</th>
+                <th class="py-3.5 px-4">Tarifa Asignada</th>
+                <th class="py-3.5 px-4">Sesiones</th>
+                <th class="py-3.5 px-4">Balance Actual</th>
+                <th class="py-3.5 px-6 text-right">Gestión</th>
+              </tr>
+            </thead>
+            <tbody id="patients-directory-tbody" class="divide-y divide-slate-100 text-sm">
+              <!-- Renderizado dinámico JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Pie de Página con Respaldo y Utilidades de Datos -->
+  <footer class="bg-white border-t border-slate-200 mt-12 py-5 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-shield-halved text-brand-600"></i>
+        <span>Datos guardados automáticamente en este navegador.</span>
+      </div>
+      
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button onclick="exportBackupJSON()" class="hover:text-slate-800 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 transition">
+          <i class="fa-solid fa-download"></i> Exportar Respaldo (JSON)
+        </button>
+        <label class="hover:text-slate-800 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 transition cursor-pointer">
+          <i class="fa-solid fa-upload"></i> Importar Respaldo
+          <input type="file" id="import-json-input" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+        </label>
+        <button onclick="confirmClearAllData()" class="text-rose-600 hover:text-rose-700 hover:bg-rose-50 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-rose-200 transition">
+          <i class="fa-solid fa-trash-can"></i> Limpiar datos / Empezar de cero
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 1: ALTA / EDICIÓN DE PACIENTE                                 -->
+  <!-- =================================================================== -->
+  <div id="modal-patient" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden animate-fade-in">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <h3 id="modal-patient-title" class="text-base font-bold text-slate-900">Nuevo Paciente</h3>
+        <button onclick="closeModal('modal-patient')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-patient" onsubmit="savePatient(event)" class="p-6 space-y-4">
+        <input type="hidden" id="patient-id" />
+        
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Apellido *</label>
+            <input type="text" id="patient-lastname" required placeholder="Ej: CASTRO" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Nombre *</label>
+            <input type="text" id="patient-firstname" required placeholder="Ej: DELFINA" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm uppercase focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1">
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Moneda *</label>
+            <select id="patient-currency" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+              <option value="ARS">ARS ($)</option>
+              <option value="USD">USD (US$)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Tarifa por Sesión *</label>
+            <input type="number" id="patient-fee" required min="0" step="any" placeholder="Ej: 58000" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-500 bg-slate-50 p-3 rounded-xl border border-slate-100">
+          <i class="fa-solid fa-circle-info text-brand-600 mr-1"></i>
+          Si modificas la tarifa de un paciente existente, se aplicará a sus futuras sesiones sin alterar los montos ya registrados anteriormente.
+        </p>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-patient')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition">Guardar Paciente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 2: REGISTRO / EDICIÓN DE SESIÓN (ASISTENCIA Y PAGO)           -->
+  <!-- =================================================================== -->
+  <div id="modal-session" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+        <h3 id="modal-session-title" class="text-base font-bold text-slate-900">Registrar Sesión</h3>
+        <button onclick="closeModal('modal-session')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <form id="form-session" onsubmit="saveSession(event)" class="p-6 space-y-4">
+        <input type="hidden" id="session-id" />
+
+        <!-- Selector de Paciente -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Paciente *</label>
+          <select id="session-patient-id" required onchange="onSessionPatientChange()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white font-medium focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500">
+            <!-- Opciones cargadas dinámicamente -->
+          </select>
+        </div>
+
+        <!-- Fecha -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Fecha de Sesión *</label>
+          <input type="date" id="session-date" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+        </div>
+
+        <!-- Asistencia: PRESENTE / AUSENTE -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Asistencia (PRES/AUS) *</label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="cursor-pointer">
+              <input type="radio" name="session-attendance" value="PRESENTE" checked class="peer sr-only" />
+              <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 peer-checked:bg-sky-50 peer-checked:border-sky-500 peer-checked:text-sky-700 transition">
+                <i class="fa-solid fa-check mr-1.5"></i> PRESENTE
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="session-attendance" value="AUSENTE" class="peer sr-only" />
+              <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 peer-checked:bg-slate-100 peer-checked:border-slate-500 peer-checked:text-slate-800 transition">
+                <i class="fa-solid fa-user-slash mr-1.5"></i> AUSENTE
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Estado de Pago: PAGÓ / DEBE -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1.5">Estado de Pago (PAGA/DEBE) *</label>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="cursor-pointer">
+              <input type="radio" name="session-payment-status" value="PAGO" checked class="peer sr-only" />
+              <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-700 transition">
+                <i class="fa-solid fa-circle-check mr-1.5"></i> PAGÓ
+              </div>
+            </label>
+            <label class="cursor-pointer">
+              <input type="radio" name="session-payment-status" value="DEBE" class="peer sr-only" />
+              <div class="text-center py-2.5 px-3 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-700 transition">
+                <i class="fa-solid fa-circle-exclamation mr-1.5"></i> DEBE
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Moneda y Monto (Autocompletado según tarifa del paciente, editable) -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="col-span-1">
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Moneda</label>
+            <select id="session-currency" class="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/30">
+              <option value="ARS">ARS ($)</option>
+              <option value="USD">USD (US$)</option>
+              <option value="EUR">EUR (€)</option>
+            </select>
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Importe *</label>
+            <input type="number" id="session-amount" required min="0" step="any" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500" />
+          </div>
+        </div>
+
+        <!-- Nota opcional -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 uppercase mb-1">Observación (Opcional)</label>
+          <input type="text" id="session-note" placeholder="Ej: Transferencia bancaria, ajuste tarifa..." class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/30" />
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-session')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition">Guardar Registro</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL 3: CONFIRMACIÓN PERSONALIZADA (SIN ALERT/CONFIRM NATIVO)      -->
+  <!-- =================================================================== -->
+  <div id="modal-confirm" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-xl border border-slate-200 p-6 space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirmar acción</h3>
+          <p id="confirm-message" class="text-xs text-slate-600 mt-0.5">¿Estás seguro de continuar?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('modal-confirm')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
+        <button id="confirm-accept-btn" class="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+      <span id="toast-message">Operación realizada</span>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- LÓGICA DE APLICACIÓN (JAVASCRIPT)                                   -->
+  <!-- =================================================================== -->
+  <script>
+    // Clave de almacenamiento en localStorage
+    const STORAGE_KEY = 'consultorio_gestion_v1';
+
+    // Estado global de la aplicación
+    let appState = {
+      patients: [],
+      sessions: [],
+      selectedPatientId: null,
+      activeTab: 'patient'
+    };
+
+    // Datos iniciales de ejemplo (incluyendo el caso exacto solicitado: CASTRO, DELFINA)
+    function getInitialDemoData() {
+      const p1Id = 'pat_castro_delfina';
+      const p2Id = 'pat_gomez_martin';
+      const p3Id = 'pat_rodriguez_sofia';
+
+      return {
+        patients: [
+          {
+            id: p1Id,
+            lastName: 'CASTRO',
+            firstName: 'DELFINA',
+            currency: 'ARS',
+            fee: 58000,
+            createdAt: '2025-11-25T10:00:00.000Z'
+          },
+          {
+            id: p2Id,
+            lastName: 'GÓMEZ',
+            firstName: 'MARTÍN',
+            currency: 'ARS',
+            fee: 62000,
+            createdAt: '2025-11-26T10:00:00.000Z'
+          },
+          {
+            id: p3Id,
+            lastName: 'RODRÍGUEZ',
+            firstName: 'SOFÍA',
+            currency: 'USD',
+            fee: 60,
+            createdAt: '2025-11-28T10:00:00.000Z'
+          }
+        ],
+        sessions: [
+          // Caso exacto del ejemplo del usuario para CASTRO, DELFINA
+          {
+            id: 'ses_1',
+            patientId: p1Id,
+            date: '2025-12-01',
+            attendance: 'PRESENTE',
+            paymentStatus: 'PAGO',
+            amount: 58000,
+            currency: 'ARS',
+            note: ''
+          },
+          {
+            id: 'ses_2',
+            patientId: p1Id,
+            date: '2025-12-08',
+            attendance: 'AUSENTE',
+            paymentStatus: 'DEBE',
+            amount: 58000,
+            currency: 'ARS',
+            note: 'Aviso fuera de término'
+          },
+          {
+            id: 'ses_3',
+            patientId: p1Id,
+            date: '2025-12-15',
+            attendance: 'PRESENTE',
+            paymentStatus: 'PAGO',
+            amount: 58000,
+            currency: 'ARS',
+            note: ''
+          },
+          // Sesiones adicionales de ejemplo para otros pacientes
+          {
+            id: 'ses_4',
+            patientId: p2Id,
+            date: '2025-12-03',
+            attendance: 'PRESENTE',
+            paymentStatus: 'PAGO',
+            amount: 62000,
+            currency: 'ARS',
+            note: ''
+          },
+          {
+            id: 'ses_5',
+            patientId: p2Id,
+            date: '2025-12-10',
+            attendance: 'PRESENTE',
+            paymentStatus: 'DEBE',
+            amount: 62000,
+            currency: 'ARS',
+            note: 'Abona próxima sesión'
+          },
+          {
+            id: 'ses_6',
+            patientId: p3Id,
+            date: '2025-12-04',
+            attendance: 'PRESENTE',
+            paymentStatus: 'PAGO',
+            amount: 60,
+            currency: 'USD',
+            note: 'Sesión online'
+          }
+        ],
+        selectedPatientId: p1Id,
+        activeTab: 'patient'
+      };
+    }
+
+    // =========================================================================
+    // PERSISTENCIA Y FORMATEO
+    // =========================================================================
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          appState.patients = Array.isArray(parsed.patients) ? parsed.patients : [];
+          appState.sessions = Array.isArray(parsed.sessions) ? parsed.sessions : [];
+          appState.selectedPatientId = parsed.selectedPatientId || null;
+        } else {
+          appState = getInitialDemoData();
+          saveState();
+        }
+      } catch (e) {
+        console.error('Error al cargar localStorage:', e);
+        appState = getInitialDemoData();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          patients: appState.patients,
+          sessions: appState.sessions,
+          selectedPatientId: appState.selectedPatientId
+        }));
+      } catch (e) {
+        console.error('Error al guardar en localStorage:', e);
+        showToast('No se pudo guardar en el navegador', 'error');
+      }
+    }
+
+    // Ordenar pacientes alfabéticamente por APELLIDO, NOMBRE
+    function getSortedPatients() {
+      return [...appState.patients].sort((a, b) => {
+        const nameA = `${a.lastName}, ${a.firstName}`.toUpperCase();
+        const nameB = `${b.lastName}, ${b.firstName}`.toUpperCase();
+        return nameA.localeCompare(nameB, 'es', { sensitivity: 'base' });
+      });
+    }
+
+    // Formatear nombre completo estándar: APELLIDO, NOMBRE
+    function formatPatientName(patient) {
+      if (!patient) return 'PACIENTE ELIMINADO';
+      return `${patient.lastName.toUpperCase()}, ${patient.firstName.toUpperCase()}`;
+    }
+
+    // Formatear moneda con separadores de miles estilo argentino/español (ej: $58.000)
+    function formatMoney(amount, currency = 'ARS') {
+      const num = Number(amount) || 0;
+      const formattedNum = num.toLocaleString('es-AR', {
+        minimumFractionDigits: num % 1 === 0 ? 0 : 2,
+        maximumFractionDigits: 2
+      });
+
+      if (currency === 'USD') return `US$${formattedNum}`;
+      if (currency === 'EUR') return `€${formattedNum}`;
+      return `$${formattedNum}`;
+    }
+
+    // Formatear fecha YYYY-MM-DD a D/M o DD/MM (ej: 2025-12-01 -> 1/12)
+    function formatShortDate(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      const day = parseInt(parts[2], 10);
+      const month = parseInt(parts[1], 10);
+      return `${day}/${month}`;
+    }
+
+    // Formatear fecha completa DD/MM/AAAA
+    function formatFullDate(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}/${parts[1]}/${parts[0]}`;
+    }
+
+    // =========================================================================
+    // NAVEGACIÓN ENTRE PESTAÑAS
+    // =========================================================================
+
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+
+      // Actualizar estilos de botones
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('bg-white', 'text-brand-700', 'shadow-sm');
+        btn.classList.add('text-slate-600');
+      });
+
+      const activeBtn = document.getElementById(`tab-${tabName}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-white', 'text-brand-700', 'shadow-sm');
+        activeBtn.classList.remove('text-slate-600');
+      }
+
+      // Mostrar/Ocultar secciones
+      document.getElementById('view-patient').classList.toggle('hidden', tabName !== 'patient');
+      document.getElementById('view-global').classList.toggle('hidden', tabName !== 'global');
+      document.getElementById('view-patients-list').classList.toggle('hidden', tabName !== 'patients-list');
+
+      // Renderizar vista activa
+      if (tabName === 'patient') {
+        renderSidebarPatients();
+        renderPatientDetail();
+      } else if (tabName === 'global') {
+        populateMonthFilter();
+        renderGlobalBalance();
+      } else if (tabName === 'patients-list') {
+        renderPatientsDirectory();
+      }
+    }
+
+    // =========================================================================
+    // RENDERIZADO VISTA 1: BALANCE POR PACIENTE
+    // =========================================================================
+
+    function renderSidebarPatients() {
+      const container = document.getElementById('sidebar-patient-list');
+      const searchInput = document.getElementById('sidebar-search');
+      const query = (searchInput ? searchInput.value : '').trim().toUpperCase();
+
+      const sorted = getSortedPatients().filter(p => {
+        const fullName = formatPatientName(p);
+        return fullName.includes(query);
+      });
+
+      if (sorted.length === 0) {
+        container.innerHTML = `
+          <div class="p-8 text-center text-slate-400">
+            <i class="fa-solid fa-user-slash text-2xl mb-2"></i>
+            <p class="text-sm">No se encontraron pacientes</p>
+          </div>
+        `;
+        return;
+      }
+
+      // Asegurar selección válida si no hay paciente seleccionado
+      if (!appState.selectedPatientId || !appState.patients.some(p => p.id === appState.selectedPatientId)) {
+        appState.selectedPatientId = sorted[0].id;
+      }
+
+      container.innerHTML = sorted.map(patient => {
+        const isSelected = patient.id === appState.selectedPatientId;
+        const patientSessions = appState.sessions.filter(s => s.patientId === patient.id);
+        const debtSessions = patientSessions.filter(s => s.paymentStatus === 'DEBE');
+        const hasDebt = debtSessions.length > 0;
+
+        // Calcular total deuda por moneda para badge rápido
+        const debtSummary = {};
+        debtSessions.forEach(s => {
+          debtSummary[s.currency] = (debtSummary[s.currency] || 0) + Number(s.amount);
+        });
+        const debtText = Object.entries(debtSummary)
+          .map(([curr, amt]) => formatMoney(amt, curr))
+          .join(' + ');
+
+        return `
+          <button onclick="selectPatient('${patient.id}')" class="w-full text-left px-4 py-3.5 transition flex items-center justify-between gap-2 ${isSelected ? 'bg-brand-50/80 border-l-4 border-brand-600' : 'hover:bg-slate-50 border-l-4 border-transparent'}">
+            <div class="min-w-0">
+              <div class="font-bold text-sm truncate ${isSelected ? 'text-brand-900' : 'text-slate-800'}">
+                ${formatPatientName(patient)}
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                <span>Tarifa: ${formatMoney(patient.fee, patient.currency)}</span>
+                <span>•</span>
+                <span>${patientSessions.length} ses.</span>
+              </div>
+            </div>
+            <div class="shrink-0 text-right">
+              ${hasDebt 
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-100 text-rose-700">Debe ${debtText}</span>`
+                : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-emerald-50 text-emerald-700">Al día</span>`
+              }
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectPatient(patientId) {
+      appState.selectedPatientId = patientId;
+      saveState();
+      renderSidebarPatients();
+      renderPatientDetail();
+    }
+
+    function renderPatientDetail() {
+      const container = document.getElementById('patient-detail-container');
+      const patient = appState.patients.find(p => p.id === appState.selectedPatientId);
+
+      if (!patient) {
+        container.innerHTML = `
+          <div class="p-12 text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-2xl">
+              <i class="fa-solid fa-user-plus"></i>
+            </div>
+            <h3 class="text-base font-bold text-slate-800">Sin paciente seleccionado</h3>
+            <p class="text-sm text-slate-500 max-w-sm mx-auto">Agrega tu primer paciente o selecciona uno de la lista para ver su balance detallado de asistencias y pagos.</p>
+            <button onclick="openPatientModal()" class="mt-2 inline-flex items-center gap-2 px-4 py-2 bg-brand-600 text-white text-sm font-medium rounded-xl hover:bg-brand-700 transition">
+              <i class="fa-solid fa-plus"></i> Crear Paciente
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      // Obtener sesiones del paciente ordenadas cronológicamente (más antigua a más reciente, como en el ejemplo 1/12, 8/12, 15/12)
+      const sessions = appState.sessions
+        .filter(s => s.patientId === patient.id)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      // Calcular totales PAGÓ y DEBE agrupados por moneda
+      const totalsPaid = {};
+      const totalsDebt = {};
+
+      sessions.forEach(s => {
+        const amt = Number(s.amount) || 0;
+        if (s.paymentStatus === 'PAGO') {
+          totalsPaid[s.currency] = (totalsPaid[s.currency] || 0) + amt;
+        } else {
+          totalsDebt[s.currency] = (totalsDebt[s.currency] || 0) + amt;
+        }
+      });
+
+      const formatTotalsList = (totalsObj, fallbackCurrency) => {
+        const entries = Object.entries(totalsObj);
+        if (entries.length === 0) return formatMoney(0, fallbackCurrency);
+        return entries.map(([curr, amt]) => formatMoney(amt, curr)).join('  |  ');
+      };
+
+      const totalPaidStr = formatTotalsList(totalsPaid, patient.currency);
+      const totalDebtStr = formatTotalsList(totalsDebt, patient.currency);
+
+      // Construir filas de la tabla en el formato solicitado:
+      // PACIENTE | FECHA | PRES/AUS | PAGA/DEBE
+      let rowsHtml = '';
+      if (sessions.length === 0) {
+        rowsHtml = `
+          <tr>
+            <td colspan="5" class="py-10 text-center text-slate-400 text-sm">
+              Este paciente aún no tiene sesiones registradas.
+            </td>
+          </tr>
+        `;
+      } else {
+        rowsHtml = sessions.map((ses, index) => {
+          const isPresent = ses.attendance === 'PRESENTE';
+          const isPaid = ses.paymentStatus === 'PAGO';
+          const patientCell = index === 0 
+            ? `<span class="font-bold text-slate-900 tracking-wide">${formatPatientName(patient)}</span>` 
+            : `<span class="text-slate-300 select-none hidden sm:inline">↳</span>`;
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition group">
+              <td class="py-3.5 px-5 text-sm whitespace-nowrap">
+                ${patientCell}
+              </td>
+              <td class="py-3.5 px-4 text-sm font-medium text-slate-700 whitespace-nowrap" title="${formatFullDate(ses.date)}">
+                ${formatShortDate(ses.date)}
+                ${ses.note ? `<span class="block text-[11px] font-normal text-slate-400 truncate max-w-[140px]">${ses.note}</span>` : ''}
+              </td>
+              <td class="py-3.5 px-4 text-sm whitespace-nowrap">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ${isPresent ? 'bg-sky-50 text-sky-700 border border-sky-200/70' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
+                  ${isPresent ? 'PRESENTE' : 'AUSENTE'}
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-sm whitespace-nowrap">
+                <button onclick="toggleSessionPayment('${ses.id}')" title="Clic para alternar entre PAGÓ y DEBE" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${isPaid ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'}">
+                  <span>${isPaid ? 'PAGÓ' : 'DEBE'} ${formatMoney(ses.amount, ses.currency)}</span>
+                  <i class="fa-solid fa-rotate text-[10px] opacity-60 no-print"></i>
+                </button>
+              </td>
+              <td class="py-3.5 px-5 text-right whitespace-nowrap no-print">
+                <div class="inline-flex items-center gap-1">
+                  <button onclick="openSessionModal('${ses.id}')" title="Editar sesión" class="p-1.5 text-slate-400 hover:text-brand-600 hover:bg-brand-50 rounded-lg transition">
+                    <i class="fa-solid fa-pen-to-square"></i>
+                  </button>
+                  <button onclick="confirmDeleteSession('${ses.id}')" title="Eliminar sesión" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                    <i class="fa-solid fa-trash"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = `
+        <!-- Cabecera del Paciente -->
+        <div class="p-5 sm:p-6 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">${formatPatientName(patient)}</h2>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-100 text-brand-800">
+                Tarifa: ${formatMoney(patient.fee, patient.currency)}
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">
+              Detalle de asistencias y estado de cuenta individual • ${sessions.length} sesión(es) registrada(s)
+            </p>
+          </div>
+
+          <!-- Botones de Acción del Paciente -->
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button onclick="openSessionModal(null, '${patient.id}')" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-sm transition flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> Agregar Sesión
+            </button>
+            <button onclick="copyPatientBalanceText('${patient.id}')" title="Copiar resumen en texto para WhatsApp/Email" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i class="fa-regular fa-copy"></i> Copiar
+            </button>
+            <button onclick="window.print()" title="Imprimir o guardar como PDF" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-medium px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+              <i class="fa-solid fa-print"></i> Imprimir
+            </button>
+            <button onclick="openPatientModal('${patient.id}')" title="Editar datos y tarifa del paciente" class="bg-white hover:bg-slate-50 text-slate-600 border border-slate-300 text-xs font-medium p-2 rounded-xl transition">
+              <i class="fa-solid fa-user-pen"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabla Principal con el Formato Exacto Solicitado -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-100/80 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                <th class="py-3 px-5">PACIENTE</th>
+                <th class="py-3 px-4">FECHA</th>
+                <th class="py-3 px-4">PRES/AUS</th>
+                <th class="py-3 px-4">PAGA/DEBE</th>
+                <th class="py-3 px-5 text-right no-print">ACCIONES</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Resumen al Pie del Balance del Paciente (PAGÓ / DEBE) -->
+        <div class="p-5 sm:p-6 bg-slate-50 border-t border-slate-200">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-xl">
+            <div class="bg-white p-4 rounded-xl border border-emerald-200 shadow-2xs flex items-center justify-between">
+              <div>
+                <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider block">PAGÓ</span>
+                <span class="text-xl font-extrabold text-emerald-700 mt-0.5 block">${totalPaidStr}</span>
+              </div>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-lg">
+                <i class="fa-solid fa-check-double"></i>
+              </div>
+            </div>
+
+            <div class="bg-white p-4 rounded-xl border ${Object.keys(totalsDebt).length > 0 ? 'border-rose-200' : 'border-slate-200'} shadow-2xs flex items-center justify-between">
+              <div>
+                <span class="text-xs font-bold ${Object.keys(totalsDebt).length > 0 ? 'text-rose-700' : 'text-slate-500'} uppercase tracking-wider block">DEBE</span>
+                <span class="text-xl font-extrabold ${Object.keys(totalsDebt).length > 0 ? 'text-rose-700' : 'text-slate-700'} mt-0.5 block">${totalDebtStr}</span>
+              </div>
+              <div class="w-10 h-10 rounded-xl ${Object.keys(totalsDebt).length > 0 ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-400'} flex items-center justify-center text-lg">
+                <i class="fa-solid fa-file-invoice-dollar"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // RENDERIZADO VISTA 2: BALANCE GLOBAL DE INGRESOS
+    // =========================================================================
+
+    function populateMonthFilter() {
+      const select = document.getElementById('global-month-filter');
+      const currentValue = select.value;
+
+      // Extraer meses únicos YYYY-MM de las sesiones
+      const monthsSet = new Set();
+      appState.sessions.forEach(s => {
+        if (s.date && s.date.length >= 7) {
+          monthsSet.add(s.date.substring(0, 7));
+        }
+      });
+
+      const sortedMonths = Array.from(monthsSet).sort().reverse();
+      const monthNames = [
+        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+        'Julio', 'Agosto', 'Septiembre
